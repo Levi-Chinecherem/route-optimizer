@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoMap Smart Route Optimizer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #2c3e50 0%, #000000 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            overflow-y: auto;
+            border: 2px solid #34495e;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            background: linear-gradient(45deg, #2c3e50, #000000);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 0.9rem;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #34495e;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #2c3e50;
+            box-shadow: 0 0 0 3px rgba(44, 62, 80, 0.1);
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            padding: 10px 8px;
+            border: 2px solid #34495e;
+            background: white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        .mode-btn.active {
+            background: linear-gradient(45deg, #27ae60, #2c3e50);
+            color: white;
+            border-color: #27ae60;
+        }
+
+        .mode-btn:hover:not(.active) {
+            border-color: #27ae60;
+            background: #f8f9ff;
+        }
+
+        .calculate-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(45deg, #27ae60, #2c3e50);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 30px;
+        }
+
+        .calculate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(39, 174, 96, 0.3);
+        }
+
+        .calculate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #27ae60;
+            font-weight: 500;
+        }
+
+        .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid #ecf0f1;
+            border-top: 3px solid #27ae60;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .routes-section {
+            display: none;
+        }
+
+        .routes-section.show {
+            display: block;
+        }
+
+        .route-item {
+            background: white;
+            border: 2px solid #34495e;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .route-item:hover {
+            border-color: #27ae60;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .route-item.recommended {
+            border-color: #27ae60;
+            background: linear-gradient(135deg, #f8fff9, #e8f5e8);
+        }
+
+        .route-item.recommended::before {
+            content: "⭐ RECOMMENDED";
+            position: absolute;
+            top: -8px;
+            left: 12px;
+            background: #27ae60;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .route-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .route-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 12px;
+            border: 2px solid #2c3e50;
+        }
+
+        .route-name {
+            font-weight: 600;
+            font-size: 1rem;
+            color: #2c3e50;
+        }
+
+        .route-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .route-description {
+            font-size: 0.8rem;
+            color: #888;
+            font-style: italic;
+        }
+
+        .recommendation {
+            background: linear-gradient(135deg, #e8f5e8, #f0fff0);
+            border-left: 4px solid #27ae60;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 1px solid #27ae60;
+        }
+
+        .recommendation h3 {
+            color: #27ae60;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .recommendation p {
+            font-size: 0.9rem;
+            color: #2c3e50;
+            line-height: 1.4;
+        }
+
+        .map-container {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            border: 2px solid #34495e;
+            position: relative;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            min-height: 600px;
+        }
+
+        .error {
+            background: #fff5f5;
+            border: 2px solid #e74c3c;
+            color: #c0392b;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.9rem;
+        }
+
+        .success {
+            background: #f0fff4;
+            border: 2px solid #27ae60;
+            color: #27ae60;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.9rem;
+        }
+
+        .city-suggestions {
+            background: white;
+            border: 2px solid #34495e;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .city-suggestions h4 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+
+        .city-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .city-btn {
+            padding: 8px 12px;
+            background: linear-gradient(45deg, #27ae60, #2c3e50);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.3s ease;
+        }
+
+        .city-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3);
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+                height: auto;
+                min-height: 100vh;
+            }
+            
+            .sidebar {
+                height: auto;
+            }
+            
+            #map {
+                min-height: 500px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+                gap: 10px;
+            }
+            
+            .sidebar {
+                padding: 20px;
+            }
+            
+            .mode-selector {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .header h1 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="header">
+                <h1>🗺️ Smart Route Optimizer</h1>
+                <p>Find and compare optimal travel routes</p>
+            </div>
+
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="startLocation">📍 Start Location</label>
+                    <input type="text" id="startLocation" class="input-field" placeholder="e.g., Lagos, Nigeria" />
+                </div>
+
+                <div class="input-group">
+                    <label for="endLocation">🎯 Destination</label>
+                    <input type="text" id="endLocation" class="input-field" placeholder="e.g., Abuja, Nigeria" />
+                </div>
+
+                <div class="city-suggestions">
+                    <h4>📌 Quick Select Cities:</h4>
+                    <div class="city-grid">
+                        <button class="city-btn" onclick="fillLocation('Lagos, Nigeria')">Lagos</button>
+                        <button class="city-btn" onclick="fillLocation('Abuja, Nigeria')">Abuja</button>
+                        <button class="city-btn" onclick="fillLocation('Kano, Nigeria')">Kano</button>
+                        <button class="city-btn" onclick="fillLocation('Port Harcourt, Nigeria')">P.Harcourt</button>
+                        <button class="city-btn" onclick="fillLocation('Ibadan, Nigeria')">Ibadan</button>
+                        <button class="city-btn" onclick="fillLocation('Benin City, Nigeria')">Benin City</button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>🚗 Travel Mode</label>
+                    <div class="mode-selector">
+                        <div class="mode-btn active" data-mode="driving-car">🚗 Drive</div>
+                        <div class="mode-btn" data-mode="foot-walking">🚶 Walk</div>
+                        <div class="mode-btn" data-mode="cycling-regular">🚴 Cycle</div>
+                        <div class="mode-btn" data-mode="flight">✈️ Flight</div>
+                    </div>
+                </div>
+
+                <button class="calculate-btn" id="calculateRoutes">Calculate Routes</button>
+            </div>
+
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Finding optimal routes...</p>
+            </div>
+
+            <div id="message" style="display: none;"></div>
+
+            <div id="routesSection" class="routes-section">
+                <div id="recommendation"></div>
+                <div id="routesList"></div>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        // Quick city selection function
+        function fillLocation(cityName) {
+            const startInput = document.getElementById('startLocation');
+            const endInput = document.getElementById('endLocation');
+            
+            if (!startInput.value.trim()) {
+                startInput.value = cityName;
+            } else if (!endInput.value.trim()) {
+                endInput.value = cityName;
+            } else {
+                // If both are filled, replace start with end, and end with new city
+                startInput.value = endInput.value;
+                endInput.value = cityName;
+            }
+        }
+
+        class RouteOptimizer {
+            constructor() {
+                this.map = null;
+                this.startMarker = null;
+                this.endMarker = null;
+                this.routeLayers = [];
+                this.routes = [];
+                this.selectedMode = 'driving-car';
+                this.colors = ['#27ae60', '#2c3e50', '#34495e', '#16a085', '#8e44ad'];
+                
+                // Pre-defined locations to avoid geocoding issues
+                this.knownLocations = {
+                    'lagos': { lat: 6.5244, lon: 3.3792, name: 'Lagos, Nigeria' },
+                    'abuja': { lat: 9.0765, lon: 7.3986, name: 'Abuja, Nigeria' },
+                    'kano': { lat: 12.0022, lon: 8.5920, name: 'Kano, Nigeria' },
+                    'port harcourt': { lat: 4.8156, lon: 7.0498, name: 'Port Harcourt, Nigeria' },
+                    'ibadan': { lat: 7.3775, lon: 3.9470, name: 'Ibadan, Nigeria' },
+                    'benin city': { lat: 6.3350, lon: 5.6037, name: 'Benin City, Nigeria' },
+                    'jos': { lat: 9.8965, lon: 8.8583, name: 'Jos, Nigeria' },
+                    'kaduna': { lat: 10.5222, lon: 7.4383, name: 'Kaduna, Nigeria' },
+                    'enugu': { lat: 6.4414, lon: 7.4900, name: 'Enugu, Nigeria' },
+                    'calabar': { lat: 4.9517, lon: 8.3220, name: 'Calabar, Nigeria' }
+                };
+                
+                this.initMap();
+                this.initEventListeners();
+                this.showMessage('Map loaded successfully! Use quick select buttons or enter locations manually.', 'success');
+            }
+
+            initMap() {
+                try {
+                    // Initialize map centered on Nigeria
+                    this.map = L.map('map', {
+                        center: [9.0765, 7.3986], // Center of Nigeria
+                        zoom: 6,
+                        zoomControl: true,
+                        attributionControl: true
+                    });
+                    
+                    // Use CartoDB tiles which are more reliable than OpenStreetMap
+                    const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                        attribution: '© <a href="https://carto.com/attributions">CARTO</a>',
+                        maxZoom: 19,
+                        subdomains: 'abcd'
+                    });
+                    
+                    tileLayer.addTo(this.map);
+                    
+                    // Add fallback tile layer
+                    tileLayer.on('tileerror', () => {
+                        console.log('Primary tiles failed, trying fallback...');
+                        // Fallback to a different tile server
+                        const fallbackLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                            attribution: '© Esri'
+                        });
+                        fallbackLayer.addTo(this.map);
+                    });
+                    
+                    // Add default city markers
+                    this.addCityMarkers();
+                    
+                    console.log('Map initialized successfully');
+                } catch (error) {
+                    console.error('Map initialization error:', error);
+                    this.showMessage('Error initializing map. Please refresh the page.', 'error');
+                }
+            }
+
+            addCityMarkers() {
+                try {
+                    Object.entries(this.knownLocations).forEach(([key, city], index) => {
+                        if (index < 4) { // Only show major cities
+                            const marker = L.circleMarker([city.lat, city.lon], {
+                                color: this.colors[index],
+                                fillColor: this.colors[index],
+                                fillOpacity: 0.8,
+                                radius: 8,
+                                weight: 3
+                            }).addTo(this.map);
+
+                            marker.bindPopup(`
+                                <b>${city.name}</b><br>
+                                <button onclick="fillLocation('${city.name}')" style="background: #27ae60; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; margin-top: 5px;">
+                                    Use as Location
+                                </button>
+                            `);
+                        }
+                    });
+                    console.log('City markers added successfully');
+                } catch (error) {
+                    console.error('Error adding city markers:', error);
+                }
+            }
+
+            initEventListeners() {
+                // Mode selector
+                document.querySelectorAll('.mode-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.selectedMode = e.target.dataset.mode;
+                        console.log('Mode changed to:', this.selectedMode);
+                    });
+                });
+
+                // Calculate routes button
+                document.getElementById('calculateRoutes').addEventListener('click', () => {
+                    this.calculateRoutes();
+                });
+
+                // Enter key support
+                document.getElementById('startLocation').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.calculateRoutes();
+                });
+                document.getElementById('endLocation').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.calculateRoutes();
+                });
+            }
+
+            async calculateRoutes() {
+                const startLocation = document.getElementById('startLocation').value.trim();
+                const endLocation = document.getElementById('endLocation').value.trim();
+
+                if (!startLocation || !endLocation) {
+                    this.showMessage('Please enter both start and destination locations.', 'error');
+                    return;
+                }
+
+                this.showLoading(true);
+                this.hideMessage();
+                this.clearRoutes();
+
+                try {
+                    console.log('Starting route calculation...');
+                    console.log('From:', startLocation, 'To:', endLocation, 'Mode:', this.selectedMode);
+
+                    // Try to find locations
+                    const startCoords = this.findLocation(startLocation);
+                    if (!startCoords) {
+                        throw new Error(`Location not found: "${startLocation}". Try using the quick select buttons or enter a major Nigerian city.`);
+                    }
+
+                    const endCoords = this.findLocation(endLocation);
+                    if (!endCoords) {
+                        throw new Error(`Location not found: "${endLocation}". Try using the quick select buttons or enter a major Nigerian city.`);
+                    }
+
+                    console.log('Locations found:', startCoords, endCoords);
+
+                    // Update map view and markers
+                    this.updateMapView(startCoords, endCoords);
+
+                    // Calculate multiple routes
+                    const routes = this.generateRoutes(startCoords, endCoords);
+                    
+                    if (routes.length === 0) {
+                        throw new Error('No routes could be calculated between the specified locations.');
+                    }
+
+                    this.routes = routes;
+                    this.displayRoutes();
+                    this.showRecommendation();
+                    this.showMessage(`Found ${routes.length} route options successfully!`, 'success');
+
+                } catch (error) {
+                    console.error('Route calculation error:', error);
+                    this.showMessage(error.message, 'error');
+                } finally {
+                    this.showLoading(false);
+                }
+            }
+
+            findLocation(locationString) {
+                // Normalize the location string
+                const normalized = locationString.toLowerCase().trim();
+                
+                // Check direct matches first
+                if (this.knownLocations[normalized]) {
+                    return this.knownLocations[normalized];
+                }
+                
+                // Check partial matches
+                for (const [key, location] of Object.entries(this.knownLocations)) {
+                    if (normalized.includes(key) || key.includes(normalized)) {
+                        return location;
+                    }
+                }
+                
+                // Check if location contains any known city name
+                for (const [key, location] of Object.entries(this.knownLocations)) {
+                    if (normalized.includes(key.split(' ')[0])) {
+                        return location;
+                    }
+                }
+                
+                return null;
+            }
+
+            generateRoutes(startCoords, endCoords) {
+                const routes = [];
+                
+                try {
+                    const baseDistance = this.calculateDistance(startCoords, endCoords);
+                    const baseDuration = this.estimateDuration(baseDistance, this.selectedMode);
+                    
+                    const routeVariations = [
+                        {
+                            distanceFactor: 1.0,
+                            durationFactor: 1.0,
+                            name: 'Route A',
+                            description: this.getRouteDescription('direct', this.selectedMode)
+                        },
+                        {
+                            distanceFactor: 1.15,
+                            durationFactor: 0.85,
+                            name: 'Route B', 
+                            description: this.getRouteDescription('fast', this.selectedMode)
+                        },
+                        {
+                            distanceFactor: 0.92,
+                            durationFactor: 1.25,
+                            name: 'Route C',
+                            description: this.getRouteDescription('scenic', this.selectedMode)
+                        }
+                    ];
+
+                    routeVariations.forEach((variation, index) => {
+                        const coordinates = this.generateRouteCoordinates(
+                            startCoords, 
+                            endCoords, 
+                            variation.distanceFactor,
+                            this.selectedMode
+                        );
+                        
+                        routes.push({
+                            coordinates: coordinates,
+                            distance: baseDistance * variation.distanceFactor,
+                            duration: baseDuration * variation.durationFactor,
+                            name: variation.name,
+                            color: this.colors[index],
+                            description: variation.description,
+                            mode: this.selectedMode
+                        });
+                    });
+
+                    console.log('Generated routes:', routes.length);
+                    return routes;
+
+                } catch (error) {
+                    console.error('Route generation error:', error);
+                    return [];
+                }
+            }
+
+            getRouteDescription(type, mode) {
+                const descriptions = {
+                    'driving-car': {
+                        direct: 'Main highways and major roads',
+                        fast: 'Express routes with minimal stops',
+                        scenic: 'Scenic route through local areas'
+                    },
+                    'foot-walking': {
+                        direct: 'Direct pedestrian pathways',
+                        fast: 'Shortest walking distance',
+                        scenic: 'Scenic walking route with attractions'
+                    },
+                    'cycling-regular': {
+                        direct: 'Main cycling routes and paths',
+                        fast: 'Fast cycling with bike lanes',
+                        scenic: 'Scenic cycling trail with parks'
+                    },
+                    'flight': {
+                        direct: 'Direct flight connection',
+                        fast: 'Express flight route',
+                        scenic: 'Flight route with possible layovers'
+                    }
+                };
+
+                return descriptions[mode]?.[type] || 'Alternative route option';
+            }
+
+            generateRouteCoordinates(start, end, distanceFactor, mode) {
+                const coordinates = [];
+                let steps = mode === 'flight' ? 3 : (mode === 'foot-walking' ? 12 : 8);
+                
+                const variation = (distanceFactor - 1.0) * 0.02;
+                
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const curveOffset = Math.sin(t * Math.PI) * variation;
+                    
+                    const lat = start.lat + (end.lat - start.lat) * t + curveOffset;
+                    const lon = start.lon + (end.lon - start.lon) * t + curveOffset;
+                    
+                    coordinates.push([lon, lat]);
+                }
+                
+                return coordinates;
+            }
+
+            calculateDistance(start, end) {
+                const R = 6371; // Earth's radius in km
+                const dLat = this.toRad(end.lat - start.lat);
+                const dLon = this.toRad(end.lon - start.lon);
+                const lat1 = this.toRad(start.lat);
+                const lat2 = this.toRad(end.lat);
+
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                         Math.sin(dLon/2) * Math.sin(dLon/2) * Math.cos(lat1) * Math.cos(lat2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                
+                return R * c;
+            }
+
+            toRad(deg) {
+                return deg * (Math.PI/180);
+            }
+
+            estimateDuration(distance, mode) {
+                const speeds = {
+                    'driving-car': 60,
+                    'foot-walking': 5,
+                    'cycling-regular': 20,
+                    'flight': 800
+                };
+                
+                const speed = speeds[mode] || 60;
+                let duration = (distance / speed) * 60;
+                
+                if (mode === 'flight') {
+                    duration += 120; // Airport overhead
+                }
+                
+                return Math.max(duration, 1);
+            }
+
+            updateMapView(startCoords, endCoords) {
+                try {
+                    if (this.startMarker) this.map.removeLayer(this.startMarker);
+                    if (this.endMarker) this.map.removeLayer(this.endMarker);
+
+                    const startIcon = L.divIcon({
+                        html: '<div style="background: #27ae60; color: white; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 3px solid #2c3e50; font-weight: bold; font-size: 14px;">S</div>',
+                        iconSize: [30, 30],
+                        className: 'custom-div-icon'
+                    });
+
+                    const endIcon = L.divIcon({
+                        html: '<div style="background: #e74c3c; color: white; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 3px solid #2c3e50; font-weight: bold; font-size: 14px;">E</div>',
+                        iconSize: [30, 30],
+                        className: 'custom-div-icon'
+                    });
+
+                    this.startMarker = L.marker([startCoords.lat, startCoords.lon], { icon: startIcon })
+                        .addTo(this.map)
+                        .bindPopup(`<b>🏁 Start:</b><br>${startCoords.name}`);
+
+                    this.endMarker = L.marker([endCoords.lat, endCoords.lon], { icon: endIcon })
+                        .addTo(this.map)
+                        .bindPopup(`<b>🎯 Destination:</b><br>${endCoords.name}`);
+
+                    const group = new L.featureGroup([this.startMarker, this.endMarker]);
+                    this.map.fitBounds(group.getBounds().pad(0.2));
+
+                    console.log('Map view updated successfully');
+                } catch (error) {
+                    console.error('Error updating map view:', error);
+                }
+            }
+
+            displayRoutes() {
+                this.clearRouteLines();
+                
+                const routesList = document.getElementById('routesList');
+                routesList.innerHTML = '';
+
+                const sortedRoutes = [...this.routes].sort((a, b) => {
+                    if (Math.abs(a.distance - b.distance) < 0.5) {
+                        return a.duration - b.duration;
+                    }
+                    return a.distance - b.distance;
+                });
+
+                this.routes.forEach((route, index) => {
+                    try {
+                        // Add route to map
+                        const routeLine = L.polyline(
+                            route.coordinates.map(coord => [coord[1], coord[0]]),
+                            {
+                                color: route.color,
+                                weight: sortedRoutes[0] === route ? 6 : 4,
+                                opacity: 0.8,
+                                dashArray: route.mode === 'flight' ? '10, 10' : null
+                            }
+                        ).addTo(this.map);
+
+                        const routeModeEmojis = {
+                            'driving-car': '🚗',
+                            'foot-walking': '🚶',
+                            'cycling-regular': '🚴',
+                            'flight': '✈️'
+                        };
+
+                        routeLine.bindPopup(`
+                            <b>${routeModeEmojis[route.mode]} ${route.name}</b><br>
+                            <strong>Distance:</strong> ${route.distance.toFixed(1)} km<br>
+                            <strong>Duration:</strong> ${this.formatDuration(route.duration)}<br>
+                            <em>${route.description}</em>
+                        `);
+
+                        this.routeLayers.push(routeLine);
+
+                        // Add route to sidebar
+                        const routeItem = document.createElement('div');
+                        routeItem.className = `route-item ${sortedRoutes[0] === route ? 'recommended' : ''}`;
+
+                        routeItem.innerHTML = `
+                            <div class="route-header">
+                                <div class="route-color" style="background-color: ${route.color}"></div>
+                                <div class="route-name">${routeModeEmojis[route.mode]} ${route.name}</div>
+                            </div>
+                            <div class="route-stats">
+                                <span>📏 ${route.distance.toFixed(1)} km</span>
+                                <span>⏱️ ${this.formatDuration(route.duration)}</span>
+                            </div>
+                            <div class="route-description">${route.description}</div>
+                        `;
+
+                        routeItem.addEventListener('click', () => {
+                            this.map.fitBounds(routeLine.getBounds().pad(0.1));
+                            routeLine.openPopup();
+                        });
+
+                        routesList.appendChild(routeItem);
+                        
+                    } catch (error) {
+                        console.error('Error displaying route:', error);
+                    }
+                });
+
+                document.getElementById('routesSection').classList.add('show');
+                console.log('Routes displayed successfully');
+            }
+
+            formatDuration(minutes) {
+                if (minutes < 60) {
+                    return `${Math.round(minutes)} mins`;
+                } else if (minutes < 1440) {
+                    const hours = Math.floor(minutes / 60);
+                    const mins = Math.round(minutes % 60);
+                    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+                } else {
+                    const days = Math.floor(minutes / 1440);
+                    const hours = Math.floor((minutes % 1440) / 60);
+                    return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+                }
+            }
+
+            showRecommendation() {
+                if (this.routes.length === 0) return;
+
+                try {
+                    const bestRoute = this.routes.reduce((best, current) => {
+                        if (Math.abs(current.distance - best.distance) < 0.5) {
+                            return current.duration < best.duration ? current : best;
+                        }
+                        return current.distance < best.distance ? current : best;
+                    });
+
+                    const recommendation = document.getElementById('recommendation');
+                    const modeText = {
+                        'driving-car': 'driving',
+                        'foot-walking': 'walking',
+                        'cycling-regular': 'cycling',
+                        'flight': 'flying'
+                    };
+
+                    const recommendationModeEmojis = {
+                        'driving-car': '🚗',
+                        'foot-walking': '🚶',
+                        'cycling-regular': '🚴',
+                        'flight': '✈️'
+                    };
+
+                    recommendation.innerHTML = `
+                        <div class="recommendation">
+                            <h3>💡 Smart Recommendation</h3>
+                            <p><strong>${recommendationModeEmojis[bestRoute.mode]} ${bestRoute.name}</strong> is recommended for ${modeText[bestRoute.mode]} with <strong>${bestRoute.distance.toFixed(1)} km</strong> distance and <strong>${this.formatDuration(bestRoute.duration)}</strong> travel time. This route offers the best balance of distance and efficiency for your selected travel mode.</p>
+                        </div>
+                    `;
+                    
+                    console.log('Recommendation shown for:', bestRoute.name);
+                } catch (error) {
+                    console.error('Error showing recommendation:', error);
+                }
+            }
+
+            clearRoutes() {
+                document.getElementById('routesSection').classList.remove('show');
+                this.clearRouteLines();
+                this.routes = [];
+            }
+
+            clearRouteLines() {
+                this.routeLayers.forEach(layer => {
+                    try {
+                        this.map.removeLayer(layer);
+                    } catch (error) {
+                        console.warn('Error removing route layer:', error);
+                    }
+                });
+                this.routeLayers = [];
+            }
+
+            showLoading(show) {
+                document.getElementById('loading').style.display = show ? 'block' : 'none';
+                document.getElementById('calculateRoutes').disabled = show;
+            }
+
+            showMessage(message, type = 'error') {
+                const messageDiv = document.getElementById('message');
+                messageDiv.className = type;
+                messageDiv.textContent = message;
+                messageDiv.style.display = 'block';
+                
+                if (type === 'success') {
+                    setTimeout(() => {
+                        this.hideMessage();
+                    }, 5000);
+                }
+                
+                console.log(`${type.toUpperCase()}: ${message}`);
+            }
+
+            hideMessage() {
+                document.getElementById('message').style.display = 'none';
+            }
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                console.log('Initializing Route Optimizer...');
+                new RouteOptimizer();
+                console.log('Route Optimizer initialized successfully');
+            } catch (error) {
+                console.error('Failed to initialize Route Optimizer:', error);
+                const messageDiv = document.getElementById('message');
+                if (messageDiv) {
+                    messageDiv.className = 'error';
+                    messageDiv.textContent = 'Failed to initialize the application. Please refresh the page.';
+                    messageDiv.style.display = 'block';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
